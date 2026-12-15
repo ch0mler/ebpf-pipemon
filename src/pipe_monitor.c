@@ -21,6 +21,7 @@ struct proc_metadata {
     char comm[PIPEMON_COMM_LEN];
     char exe[PATH_MAX];
     char cmdline[4096];
+    char cgroup_path[PATH_MAX];
     int uid;
     int ppid;
 };
@@ -227,6 +228,32 @@ static void read_proc_metadata(__u32 pid, struct proc_metadata *metadata)
             fclose(file);
         }
     }
+
+    path_len = snprintf(proc_path, sizeof(proc_path), "/proc/%u/cgroup", pid);
+    if (path_len > 0 && (size_t)path_len < sizeof(proc_path)) {
+        FILE *file = fopen(proc_path, "r");
+        if (file) {
+            char line[PATH_MAX + 4];
+            while (fgets(line, sizeof(line), file)) {
+                if (strncmp(line, "0::", 3))
+                    continue;
+
+                size_t line_len = strlen(line);
+                bool has_newline = line_len > 0 && line[line_len - 1] == '\n';
+                if (!has_newline && !feof(file))
+                    break;
+
+                size_t cgroup_path_len = line_len - 3 - has_newline;
+                if (cgroup_path_len > 0 &&
+                    cgroup_path_len < sizeof(metadata->cgroup_path)) {
+                    memcpy(metadata->cgroup_path, line + 3, cgroup_path_len);
+                    metadata->cgroup_path[cgroup_path_len] = '\0';
+                }
+                break;
+            }
+            fclose(file);
+        }
+    }
 }
 
 static void print_metadata_value(const char *value)
@@ -245,6 +272,9 @@ static void copy_available_metadata(struct proc_metadata *destination,
     if (source->cmdline[0])
         memcpy(destination->cmdline, source->cmdline,
                sizeof(destination->cmdline));
+    if (source->cgroup_path[0])
+        memcpy(destination->cgroup_path, source->cgroup_path,
+               sizeof(destination->cgroup_path));
     if (source->uid >= 0)
         destination->uid = source->uid;
     if (source->ppid >= 0)
@@ -416,6 +446,8 @@ static int print_pipe_summary(const struct tracked_pipe *pipe)
     print_metadata_value(pipe->creator.exe);
     fprintf(event_output, " creator_cmdline=");
     print_metadata_value(pipe->creator.cmdline);
+    fprintf(event_output, " creator_cgroup_path=");
+    print_metadata_value(pipe->creator.cgroup_path);
     fprintf(event_output, " parent_pid=%d parent_comm=", pipe->creator.ppid);
     print_metadata_value(pipe->parent.comm);
     fprintf(event_output, " parent_exe=");
@@ -435,6 +467,8 @@ static int print_pipe_summary(const struct tracked_pipe *pipe)
         print_metadata_value(connection->process.exe);
         fprintf(event_output, " cmdline=");
         print_metadata_value(connection->process.cmdline);
+        fprintf(event_output, " cgroup_path=");
+        print_metadata_value(connection->process.cgroup_path);
         fprintf(event_output, "\n");
     }
 

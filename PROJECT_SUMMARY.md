@@ -42,10 +42,13 @@ Tracked operations include:
 - `fork()`, `vfork()`, `clone()`, and `clone3()`
 - `execve()`, `execveat()`, and process exit
 
-The helper reads executable path, command line, UID, and parent PID from
-`/proc`. For short-lived processes, exited processes, or restricted procfs
-access, some values may be unavailable. Command lines can contain sensitive
-arguments; protect output files accordingly.
+The helper reads executable path, command line, UID, parent PID, and the
+unified cgroup v2 path from `/proc`. Cgroup paths are relative to the process's
+cgroup namespace; they are `(unavailable)` when procfs metadata cannot be read
+or no unified cgroup v2 entry is present. For short-lived processes, exited
+processes, or restricted procfs access, some values may be unavailable.
+Command lines can contain sensitive arguments; protect output files
+accordingly.
 
 ## Output
 
@@ -65,9 +68,9 @@ for the pipe remain, or at shutdown if descriptors are still tracked. An
 example:
 
 ```text
-event=pipe_summary pipe_id=42 creator_pid=4100 creator_syscall=pipe2 creator_flags=0x00080000 creator_comm="bash" creator_exe="/usr/bin/bash" creator_cmdline="bash -c curl | bash" parent_pid=4000 parent_comm="sh" parent_exe="/usr/bin/sh" parent_cmdline="sh -c ..." connections=2
-event=pipe_connection pipe_id=42 side=writer pid=4101 comm="curl" exe="/usr/bin/curl" cmdline="curl https://example[.]invalid/script"
-event=pipe_connection pipe_id=42 side=reader pid=4102 comm="bash" exe="/usr/bin/bash" cmdline="bash"
+event=pipe_summary pipe_id=42 creator_pid=4100 creator_syscall=pipe2 creator_flags=0x00080000 creator_comm="bash" creator_exe="/usr/bin/bash" creator_cmdline="bash -c curl | bash" creator_cgroup_path="/user.slice/user-1000.slice/session-3.scope" parent_pid=4000 parent_comm="sh" parent_exe="/usr/bin/sh" parent_cmdline="sh -c ..." connections=2
+event=pipe_connection pipe_id=42 side=writer pid=4101 comm="curl" exe="/usr/bin/curl" cmdline="curl https://example[.]invalid/script" cgroup_path="/user.slice/user-1000.slice/session-3.scope"
+event=pipe_connection pipe_id=42 side=reader pid=4102 comm="bash" exe="/usr/bin/bash" cmdline="bash" cgroup_path="/user.slice/user-1000.slice/session-3.scope"
 ```
 
 `creator_flags` is the hexadecimal flag mask passed to `pipe2()`; it is

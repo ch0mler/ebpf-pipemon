@@ -74,12 +74,16 @@ process has the pipe end connected to stdin/stdout, not that it transferred
 data. Named FIFOs are out of scope.
 
 The user-space helper also reads `/proc/<pid>` to report executable paths,
-command lines, UIDs, and parent PIDs. Pipe-summary records include the
-creator's parent name, executable, and command line; connection records
-include the connected process's name, executable, and command line. These
-attributes may be unavailable if a process exits before the event is handled,
-or if procfs permissions restrict access. Command lines can include secrets
-provided as process arguments; protect collected output accordingly.
+command lines, UIDs, parent PIDs, and cgroup paths. Pipe-summary records
+include the creator's parent name, executable, and command line; connection
+records include the connected process's name, executable, and command line.
+Cgroup paths come from the unified `0::` entry in `/proc/<pid>/cgroup` and are
+relative to the process's cgroup namespace. The helper reports
+`(unavailable)` when the process metadata cannot be read or no cgroup v2 entry
+is present. These attributes may be unavailable if a process exits before the
+event is handled or if procfs permissions restrict access. Command lines can
+include secrets provided as process arguments; protect collected output
+accordingly.
 
 Build on a Linux x86_64 host:
 
@@ -115,9 +119,9 @@ tracked descriptors for its pipe are closed, or when the monitor exits,
 whichever comes first. For example:
 
 ```text
-event=pipe_summary pipe_id=1 creator_pid=4100 creator_syscall=pipe2 creator_flags=0x00080000 creator_comm="bash" creator_exe="/usr/bin/bash" creator_cmdline="bash -c curl | bash" parent_pid=4000 parent_comm="sh" parent_exe="/usr/bin/sh" parent_cmdline="sh -c ..." connections=2
-event=pipe_connection pipe_id=1 side=writer pid=4101 comm="curl" exe="/usr/bin/curl" cmdline="curl https://example.invalid/script"
-event=pipe_connection pipe_id=1 side=reader pid=4102 comm="bash" exe="/usr/bin/bash" cmdline="bash"
+event=pipe_summary pipe_id=1 creator_pid=4100 creator_syscall=pipe2 creator_flags=0x00080000 creator_comm="bash" creator_exe="/usr/bin/bash" creator_cmdline="bash -c curl | bash" creator_cgroup_path="/user.slice/user-1000.slice/session-3.scope" parent_pid=4000 parent_comm="sh" parent_exe="/usr/bin/sh" parent_cmdline="sh -c ..." connections=2
+event=pipe_connection pipe_id=1 side=writer pid=4101 comm="curl" exe="/usr/bin/curl" cmdline="curl https://example.invalid/script" cgroup_path="/user.slice/user-1000.slice/session-3.scope"
+event=pipe_connection pipe_id=1 side=reader pid=4102 comm="bash" exe="/usr/bin/bash" cmdline="bash" cgroup_path="/user.slice/user-1000.slice/session-3.scope"
 ```
 
 `creator_flags` is the hexadecimal flag mask passed to `pipe2()`; it is
