@@ -224,3 +224,20 @@ for guest image preparation and runtime validation. It includes scripts to
 create a preconfigured guest from a local Ubuntu cloud image and run the built
 helper in QEMU/KVM, with monitoring, diagnostics, and teardown guidance. Do not
 run eBPF helpers directly on the development host or in a container.
+
+For a focused smoke test inside a disposable guest, run:
+
+```sh
+sudo bash test_pipe_monitor.sh --helper ./build/pipe-monitor
+```
+
+The script starts Pipe Monitor, serves a local `id`/`whoami` payload with
+Python's HTTP server, and pipes the payload from `curl` to `bash`. It also
+sends output from fixed `id` and `whoami` subprocesses over a Python TCP
+connection to a netcat listener bound only to loopback. The listener cannot
+send commands, and this does not create a shell over the network. The script
+checks that the monitor reports the `curl` writer and `bash` reader endpoints,
+then prints the directory containing its payload, monitor output, and server
+logs. Use `--results DIR` to choose a new results directory. It requires
+`curl`, Python 3, and a netcat implementation supporting
+`nc -l 127.0.0.1 PORT`.
